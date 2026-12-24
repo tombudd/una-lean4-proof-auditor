@@ -51,6 +51,18 @@ def audit_and_index_external_repo(root: Path, run_kernel: bool = False, lean_bin
         index[rel] = hdrs
         total_decls += len(hdrs)
 
+    kernel_failures = []
+    if run_kernel:
+        for fentry in base_audit["files"]:
+            k = fentry.get("kernel", {})
+            if not k.get("kernel_passed", False):
+                kernel_failures.append({
+                    "file": fentry["relative_path"],
+                    "exit_code": k.get("exit_code"),
+                    "stderr": k.get("stderr", ""),
+                    "non_standard_axioms": k.get("axiom_audit", {}).get("non_standard_axioms", {}),
+                })
+
     report = {
         "schema": "UNA_LEAN4_EXTERNAL_REPO_AUDIT_RECEIPT_V0_1",
         "authorship_provenance": AUTHORSHIP_PROVENANCE,
@@ -60,6 +72,7 @@ def audit_and_index_external_repo(root: Path, run_kernel: bool = False, lean_bin
         "total_declarations_indexed": total_decls,
         "all_static_clean": base_audit["all_static_clean"],
         "all_kernel_clean": base_audit["all_kernel_clean"],
+        "kernel_failures": kernel_failures,
         "declaration_index": index,
         "base_audit_receipt_sha256": base_audit["receipt_sha256"],
     }
