@@ -1,0 +1,17 @@
+name: Lean 4 Proof Auditor Self-Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  test-auditor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run auditor unit tests
+        run: python3 test_lean4_proof_auditor.py

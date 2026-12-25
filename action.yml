@@ -1,0 +1,26 @@
+name: "UNA Independent Lean 4 Proof & Axiom Audit"
+description: "Audit Lean 4 repositories for sorry, custom axioms, native_decide, compiler-trusted escape hatches, and non-standard #print axioms."
+inputs:
+  target:
+    description: "Directory containing .lean files to audit"
+    required: false
+    default: "."
+  run-kernel:
+    description: "Run live Lean 4 kernel checks (requires lean on PATH)"
+    required: false
+    default: "false"
+  receipt-path:
+    description: "Path to write deterministic SHA-256 JSON audit receipt"
+    required: false
+    default: "lean4_audit_receipt.json"
+runs:
+  using: "composite"
+  steps:
+    - name: Run UNA Lean 4 Proof Auditor
+      shell: bash
+      run: |
+        ARGS=("${{ inputs.target }}" "--summary-only" "--out-receipt" "${{ inputs.receipt-path }}")
+        if [ "${{ inputs.run-kernel }}" = "true" ]; then
+          ARGS+=("--kernel")
+        fi
+        python3 "${{ github.action_path }}/cli.py" "${ARGS[@]}"

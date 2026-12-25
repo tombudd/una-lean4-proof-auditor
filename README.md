@@ -16,6 +16,27 @@ A zero-dependency Python 3 standard-library auditor for independently inspecting
 # Run unit tests (4/4 passing)
 python3 test_lean4_proof_auditor.py
 
-# Static + Live Lean 4 kernel audit on any directory
-python3 lean4_proof_auditor.py /path/to/lean/repo --kernel --lean=/Users/tomstudio/UNA/.toolchains/elan/bin/lean
+# Production CLI: static audit with summary receipt
+python3 cli.py /path/to/lean/repo --summary-only
+
+# Production CLI: static + live Lean 4 kernel audit with JSON receipt output
+python3 cli.py /path/to/lean/repo --kernel --lean=/Users/tomstudio/UNA/.toolchains/elan/bin/lean --out audit_receipt.json
+```
+
+## GitHub Action (CI Gate)
+
+Drop this into `.github/workflows/lean4-audit.yml` in any Lean 4 repository to fail closed on `sorry`, `admit`, custom axioms, `native_decide`, `unsafe`, or non-standard kernel axioms:
+
+```yaml
+name: Lean 4 Proof Audit
+on: [push, pull_request]
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: tombudd/una-lean4-proof-auditor@main
+        with:
+          target: "."
+          summary-only: "true"
 ```
