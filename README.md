@@ -20,7 +20,7 @@ python3 test_lean4_proof_auditor.py
 python3 cli.py /path/to/lean/repo --summary-only
 
 # Production CLI: static + live Lean 4 kernel audit with JSON receipt output
-python3 cli.py /path/to/lean/repo --kernel --lean=/Users/tomstudio/UNA/.toolchains/elan/bin/lean --out audit_receipt.json
+python3 cli.py /path/to/lean/repo --kernel --lean="$(which lean)" --out audit_receipt.json
 ```
 
 ## GitHub Action (CI Gate)

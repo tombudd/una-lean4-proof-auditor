@@ -57,18 +57,23 @@ class TestLean4ProofAuditor(unittest.TestCase):
         self.assertIn("A.t3", r_bad["non_standard_axioms"])
         self.assertIn("A.t4", r_bad["non_standard_axioms"])
 
-    def test_04_static_audit_passes_all_6_clay_labs(self):
-        scratch = Path("/Users/tomstudio/.gemini/antigravity/scratch")
-        for lab in (
-            "una_bsd_research_lab",
-            "una_riemann_research_lab",
-            "una_navier_stokes_research_lab",
-            "una_yang_mills_research_lab",
-            "una_p_vs_np_research_lab",
-            "una_hodge_research_lab",
-        ):
-            rep = audit_lean_directory(scratch / lab, run_kernel=False)
-            self.assertEqual(rep["verdict"], "PASS_LEAN4_INDEPENDENT_AUDIT", f"Failed on {lab}: {rep}")
+    def test_04_static_audit_passes_clean_fixture_directory(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "clean_arith.lean").write_text(
+                "/- Nested /- sorry axiom native_decide -/ comment -/\n"
+                "theorem add_comm_nat (a b : Nat) : a + b = b + a := Nat.add_comm a b\n",
+                encoding="utf-8",
+            )
+            sub = root / "sub"
+            sub.mkdir()
+            (sub / "clean_logic.lean").write_text(
+                "-- Line comment mentioning sorry and unsafe\n"
+                "theorem id_eq (n : Nat) : n = n := rfl\n",
+                encoding="utf-8",
+            )
+            rep = audit_lean_directory(root, run_kernel=False)
+            self.assertEqual(rep["verdict"], "PASS_LEAN4_INDEPENDENT_AUDIT", f"Failed on fixture: {rep}")
             self.assertTrue(rep["all_static_clean"])
             self.assertEqual(len(rep["receipt_sha256"]), 64)
 
