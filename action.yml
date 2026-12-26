@@ -1,26 +1,45 @@
-name: "UNA Independent Lean 4 Proof & Axiom Audit"
-description: "Audit Lean 4 repositories for sorry, custom axioms, native_decide, compiler-trusted escape hatches, and non-standard #print axioms."
+name: "UNA Lean 4 Static Lint & Kernel Axiom Auditor"
+description: "Static cheat-vector lint and optional Lean 4 kernel #print axioms audit with portable SHA-256 receipts."
 inputs:
   target:
-    description: "Directory containing .lean files to audit"
+    description: "Directory or single .lean file to audit"
     required: false
     default: "."
   run-kernel:
-    description: "Run live Lean 4 kernel checks (requires lean on PATH)"
+    description: "Run live Lean 4 kernel checks ('true' or 'false'; requires lean on PATH)"
     required: false
     default: "false"
   receipt-path:
     description: "Path to write deterministic SHA-256 JSON audit receipt"
     required: false
     default: "lean4_audit_receipt.json"
+  summary-only:
+    description: "Print compact summary without full declaration index ('true' or 'false')"
+    required: false
+    default: "true"
 runs:
   using: "composite"
   steps:
-    - name: Run UNA Lean 4 Proof Auditor
+    - name: Run UNA Lean 4 Static Lint & Kernel Axiom Auditor
       shell: bash
+      env:
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_RUN_KERNEL: ${{ inputs.run-kernel }}
+        INPUT_RECEIPT_PATH: ${{ inputs.receipt-path }}
+        INPUT_SUMMARY_ONLY: ${{ inputs.summary-only }}
+        ACTION_PATH: ${{ github.action_path }}
       run: |
-        ARGS=("${{ inputs.target }}" "--summary-only" "--out-receipt" "${{ inputs.receipt-path }}")
-        if [ "${{ inputs.run-kernel }}" = "true" ]; then
-          ARGS+=("--kernel")
-        fi
-        python3 "${{ github.action_path }}/cli.py" "${ARGS[@]}"
+        set -euo pipefail
+        ARGS=("--out-receipt" "$INPUT_RECEIPT_PATH")
+        case "$INPUT_SUMMARY_ONLY" in
+          true)  ARGS+=("--summary-only") ;;
+          false) ;;
+          *) echo "ERROR: summary-only must be 'true' or 'false'" >&2; exit 2 ;;
+        esac
+        case "$INPUT_RUN_KERNEL" in
+          true)  ARGS+=("--kernel") ;;
+          false) ;;
+          *) echo "ERROR: run-kernel must be 'true' or 'false'" >&2; exit 2 ;;
+        esac
+        ARGS+=("--" "$INPUT_TARGET")
+        python3 "$ACTION_PATH/cli.py" "${ARGS[@]}"

@@ -1,34 +1,31 @@
-# UNA Independent Lean 4 Proof, Axiom & Definition Auditor
+# UNA Lean 4 Static Lint & Kernel Axiom Auditor (V0.5)
 
 > **Authorship Provenance:** `EXTERNALLY_ASSISTED_RESEARCH_PROTOTYPE_NOT_NATIVE_UNA`
 
-A zero-dependency Python 3 standard-library auditor for independently inspecting any Lean 4 proof repository (including our 6 Clay Millennium labs or external releases like `openai/math` Family 386) on local hardware.
+A zero-dependency Python 3 standard-library **static lint** and optional **Lean 4 kernel `#print axioms` auditor** for Lean 4 proof repositories, with portable SHA-256 receipts.
 
-## What It Checks
-1. **Static Cheat-Vector Scan (comment-stripped):** Flags `sorry`, `admit`, custom `axiom`, `native_decide`, `unsafe`, `implemented_by`, and `@[extern]`.
-2. **Canonical Definition Fingerprints:** Computes normalized SHA-256 hashes of declarations to detect subtle definition drift against pinned specs (e.g., `FormalConjectures`).
-3. **Live Lean 4 Kernel & `#print axioms` Audit (`--kernel`):** Runs the Lean 4 kernel directly and fails closed on any axiom outside `{propext, Classical.choice, Quot.sound}` (catching `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`).
-4. **Deterministic SHA-256 Receipt (`UNA_LEAN4_PROOF_AUDIT_RECEIPT_V0_1`).**
+## Scope & Limitations
+- **Static mode (default, `PASS_STATIC_SCAN_ONLY`):** Fast text-level lint over comment-stripped, string-aware Lean 4 source (supporting plain, raw `r#"..."#`, prefixed `s!"..."`, and unprefixed `throwError "..."` interpolated strings). Flags `sorry`, `sorryAx`, `stop`, `admit`, `axiom`, `native_decide` / `+native` / `native :=`, `ofReduceBool`, `ofReduceNat`, `trustCompiler`, `unsafe`, `implemented_by`, `extern` (both `@[extern]` and `attribute [extern]`), `debug.skipKernelTC`, `warn.sorry`, `#print` overrides, and metaprogramming escape hatches (`import Lean`, `elab`, `addDecl`, `#eval`). Because Lean 4's syntax is extensible, static scanning catches known escape hatches but **cannot mathematically certify their absence** on arbitrary metaprogrammed files.
+- **Kernel mode (`--kernel`, `PASS_LEAN4_KERNEL_AUDIT`):** Invokes `lean` in a scrubbed environment (stripping CI secrets like `GITHUB_TOKEN`) and fails closed on non-zero exit, non-standard axioms, `sorry` warnings, unparsed axiom reports, empty axiom lists, zero audited theorems, OR any declared `theorem`/`lemma` omitted from `#print axioms` output. **Security warning:** Running `lean` executes elaboration code — always run `--kernel` on untrusted repos inside a sandbox.
+- **Trusted-statement verification on Lake projects:** For full Lake builds and external statement-equivalence checking, pair this tool with Lean's official [`leanprover/comparator`](https://github.com/leanprover/comparator).
 
 ## Usage
 
 ```bash
-# Run unit tests (4/4 passing)
+# Run unit & adversarial regression tests (6/6 passing)
 python3 test_lean4_proof_auditor.py
 
-# Production CLI: static audit with summary receipt
+# Static lint on a file or directory (returns PASS_STATIC_SCAN_ONLY or HOLD_LEAN4_AUDIT_FINDINGS)
 python3 cli.py /path/to/lean/repo --summary-only
 
-# Production CLI: static + live Lean 4 kernel audit with JSON receipt output
-python3 cli.py /path/to/lean/repo --kernel --lean="$(which lean)" --out audit_receipt.json
+# Static lint + live Lean 4 kernel audit with portable SHA-256 JSON receipt
+python3 cli.py /path/to/lean/repo --kernel --lean="$(which lean)" --out-receipt audit_receipt.json
 ```
 
-## GitHub Action (CI Gate)
-
-Drop this into `.github/workflows/lean4-audit.yml` in any Lean 4 repository to fail closed on `sorry`, `admit`, custom axioms, `native_decide`, `unsafe`, or non-standard kernel axioms:
+## GitHub Action (Static Lint Gate)
 
 ```yaml
-name: Lean 4 Proof Audit
+name: Lean 4 Static Lint
 on: [push, pull_request]
 jobs:
   audit:
@@ -39,4 +36,11 @@ jobs:
         with:
           target: "."
           summary-only: "true"
+          run-kernel: "false"
+          receipt-path: "lean4_audit_receipt.json"
 ```
+
+## Attribution & License
+- **Architect / Maintainer:** Tom Budd (alongside the local-first **UNA** verification system).
+- **External AI Assistance:** Developed with **Google Antigravity** assistance and hardened with **Claude**'s adversarial red-team review and lexer/parser fixes.
+- **License:** [MIT License](LICENSE).

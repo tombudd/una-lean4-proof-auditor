@@ -13,5 +13,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Run auditor unit tests
+      - name: Run auditor unit & adversarial regression tests
         run: python3 test_lean4_proof_auditor.py
+      - name: Create clean Lean 4 smoke-test fixture
+        run: |
+          mkdir -p /tmp/lean4_action_smoke
+          printf 'theorem smoke_ok : 1 + 1 = 2 := rfl\n' > /tmp/lean4_action_smoke/Smoke.lean
+      - name: Smoke-test composite action.yml
+        uses: ./
+        with:
+          target: "/tmp/lean4_action_smoke"
+          summary-only: "true"
+          run-kernel: "false"
+          receipt-path: "/tmp/lean4_action_smoke/receipt.json"
+      - name: Verify composite action receipt
+        run: |
+          python3 -c 'import json; r = json.load(open("/tmp/lean4_action_smoke/receipt.json")); assert r["verdict"] == "PASS_STATIC_SCAN_ONLY" and r["all_static_clean"] is True, r'
