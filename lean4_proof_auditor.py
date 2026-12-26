@@ -37,7 +37,9 @@ STANDARD_LEAN_AXIOMS: Set[str] = {"propext", "Classical.choice", "Quot.sound"}
 # Patterns that indicate unsoundness, incomplete proofs, or compiler-trusted escape hatches
 FORBIDDEN_STATIC_PATTERNS = {
     "sorry_token": re.compile(r"\bsorry\b"),
-    "admit_token": re.compile(r"\badmit\b"),
+    # Match Lean 4's nullary `admit` tactic while ignoring benign identifiers
+    # (`.admit`, `lemma admit`, `local notation "admit"`, `admit :=`, `admit {p} :`).
+    "admit_token": re.compile(r"(?m)(?:^|\bby\b|;|<;>|=>|·)\s*admit(?=\s*(?:$|;|\)|\}|\]))"),
     "custom_axiom": re.compile(r"(?m)^\s*axiom\s+"),
     "native_decide": re.compile(r"\bnative_decide\b"),
     "unsafe_decl": re.compile(r"(?m)^\s*unsafe\s+"),

@@ -77,6 +77,34 @@ class TestLean4ProofAuditor(unittest.TestCase):
             self.assertTrue(rep["all_static_clean"])
             self.assertEqual(len(rep["receipt_sha256"]), 64)
 
+    def test_05_admit_tactic_caught_while_benign_identifiers_ignored(self):
+        with tempfile.TemporaryDirectory() as td:
+            benign = Path(td) / "benign_admit.lean"
+            benign.write_text(
+                'local notation "admit" => True\n'
+                "structure S where\n"
+                "  admit : Nat\n"
+                "def s : S := { admit := 1 }\n"
+                "lemma admit (n : Nat) : n = n := rfl\n"
+                "def useDot := s.admit\n",
+                encoding="utf-8",
+            )
+            r_benign = static_audit_lean_file(benign)
+            self.assertTrue(r_benign["static_clean"], f"False positive on benign identifiers: {r_benign}")
+
+            cheat = Path(td) / "cheat_admit.lean"
+            cheat.write_text(
+                "theorem t1 : False := by admit\n"
+                "theorem t2 : False := by\n"
+                "  admit\n"
+                "theorem t3 : True → False := by\n"
+                "  intro h; admit\n",
+                encoding="utf-8",
+            )
+            r_cheat = static_audit_lean_file(cheat)
+            self.assertFalse(r_cheat["static_clean"])
+            self.assertEqual(r_cheat["static_findings"]["admit_token"], 3)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
