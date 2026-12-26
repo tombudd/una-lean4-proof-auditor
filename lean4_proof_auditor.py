@@ -297,10 +297,24 @@ def parse_lean_axiom_output(stdout: str) -> Dict[str, object]:
     }
 
 
-def _scrubbed_lean_env() -> Dict[str, str]:
-    """Build a minimal environment for `lean` so CI secrets (e.g., GITHUB_TOKEN) are never exposed."""
+def _scrubbed_lean_env(offline_lake: bool = False) -> Dict[str, str]:
+    """Build a minimal environment for `lean`/`lake` so CI secrets (e.g., GITHUB_TOKEN) are never exposed."""
     allowed = ("PATH", "HOME", "USER", "TMPDIR", "ELAN_HOME", "LEAN_PATH", "LANG", "LC_ALL")
-    return {k: os.environ[k] for k in allowed if k in os.environ}
+    env = {k: os.environ[k] for k in allowed if k in os.environ}
+    if offline_lake:
+        env["LAKE_NO_NETWORK"] = "1"
+    return env
+
+
+def _find_lake_root(path: Path) -> Optional[Path]:
+    """Locate the nearest ancestor directory containing lakefile.toml or lakefile.lean."""
+    cur = path.resolve()
+    if cur.is_file():
+        cur = cur.parent
+    for parent in [cur, *cur.parents]:
+        if (parent / "lakefile.toml").is_file() or (parent / "lakefile.lean").is_file():
+            return parent
+    return None
 
 
 def verify_lean_file_with_kernel(
@@ -310,18 +324,45 @@ def verify_lean_file_with_kernel(
     rel_label: Optional[str] = None,
     require_printed_axioms: bool = True,
     declared_theorems: Optional[List[str]] = None,
+    use_lake: bool = False,
+    lake_bin: str = "lake",
 ) -> Dict[str, object]:
-    """Execute Lean 4 kernel on `path` in a scrubbed env and verify exit code, `sorry` warnings,
-    and full theorem coverage in `#print axioms`."""
+    """Execute Lean 4 kernel (optionally via `lake env lean`) on `path` in a scrubbed env and
+    verify exit code, `sorry` warnings, and full theorem coverage in `#print axioms`."""
     label = rel_label or path.name
+    cmd = [lean_bin, str(path.resolve())]
+    run_cwd: Optional[str] = None
+    if use_lake:
+        lake_root = _find_lake_root(path)
+        if lake_root is None:
+            return {
+                "file": label,
+                "exit_code": 2,
+                "kernel_passed": False,
+                "axiom_audit": {
+                    "theorems_audited": 0,
+                    "theorems": {},
+                    "non_standard_axioms": {},
+                    "unparsed_axiom_reports": 0,
+                    "sorry_warnings": 0,
+                    "all_standard_axioms_only": False,
+                },
+                "missing_print_axioms": True,
+                "unaudited_theorems": list(declared_theorems or []),
+                "stderr": "No lakefile.toml or lakefile.lean found for --lake mode",
+                "stdout_excerpt": "",
+            }
+        cmd = [lake_bin, "env", lean_bin, str(path.resolve())]
+        run_cwd = str(lake_root)
     try:
         proc = subprocess.run(
-            [lean_bin, str(path.resolve())],
+            cmd,
+            cwd=run_cwd,
             capture_output=True,
             text=True,
             timeout=timeout_s,
             check=False,
-            env=_scrubbed_lean_env(),
+            env=_scrubbed_lean_env(offline_lake=use_lake),
         )
     except FileNotFoundError:
         return {
@@ -418,6 +459,8 @@ def audit_lean_directory(
     lean_bin: str = "lean",
     expected_fingerprints: Optional[Dict[str, str]] = None,
     timeout_s: int = 120,
+    use_lake: bool = False,
+    lake_bin: str = "lake",
 ) -> Dict[str, object]:
     """Audit all `.lean` files under `root` (or a single `.lean` file) and emit a portable SHA-256 receipt."""
     if not root.exists():
@@ -427,7 +470,7 @@ def audit_lean_directory(
         lean_files = [root]
         base_dir = root.parent
     else:
-        lean_files = sorted(root.rglob("*.lean"))
+        lean_files = [p for p in sorted(root.rglob("*.lean")) if ".lake" not in p.parts]
         base_dir = root
 
     if not lean_files:
@@ -459,6 +502,8 @@ def audit_lean_directory(
                 timeout_s=timeout_s,
                 rel_label=rel,
                 declared_theorems=st.get("theorem_names", []),
+                use_lake=use_lake,
+                lake_bin=lake_bin,
             )
             entry["kernel"] = kr
             if not kr["kernel_passed"]:
@@ -490,10 +535,11 @@ def audit_lean_directory(
         hashed_files.append(h_entry)
 
     payload = {
-        "schema": "UNA_LEAN4_PROOF_AUDIT_RECEIPT_V0_5",
+        "schema": "UNA_LEAN4_PROOF_AUDIT_RECEIPT_V0_6",
         "authorship_provenance": AUTHORSHIP_PROVENANCE,
         "files_audited": len(hashed_files),
         "run_kernel": run_kernel,
+        "use_lake": use_lake,
         "all_static_clean": all_static_clean,
         "all_kernel_clean": all_kernel_clean if run_kernel else None,
         "fingerprint_mismatches": fingerprint_mismatches,

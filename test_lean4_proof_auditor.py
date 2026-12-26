@@ -164,6 +164,15 @@ class TestLean4ProofAuditor(unittest.TestCase):
             self.assertFalse(kr["kernel_passed"])
             self.assertEqual(kr["exit_code"], 127)
 
+    def test_08_lake_mode_fails_closed_without_lakefile(self):
+        with tempfile.TemporaryDirectory() as td:
+            single = Path(td) / "standalone.lean"
+            single.write_text("theorem ok : 1 = 1 := rfl\n#print axioms ok\n", encoding="utf-8")
+            kr = verify_lean_file_with_kernel(single, use_lake=True)
+            self.assertFalse(kr["kernel_passed"])
+            self.assertEqual(kr["exit_code"], 2)
+            self.assertIn("No lakefile", str(kr["stderr"]))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

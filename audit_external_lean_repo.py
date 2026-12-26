@@ -23,9 +23,18 @@ def audit_and_index_external_repo(
     run_kernel: bool = False,
     lean_bin: str = "lean",
     timeout_s: int = 120,
+    use_lake: bool = False,
+    lake_bin: str = "lake",
 ) -> Dict[str, object]:
-    """Run static lint (+ optional kernel) audit and build a portable signature index."""
-    base_audit = audit_lean_directory(root, run_kernel=run_kernel, lean_bin=lean_bin, timeout_s=timeout_s)
+    """Run static lint (+ optional kernel / lake) audit and build a portable signature index."""
+    base_audit = audit_lean_directory(
+        root,
+        run_kernel=run_kernel,
+        lean_bin=lean_bin,
+        timeout_s=timeout_s,
+        use_lake=use_lake,
+        lake_bin=lake_bin,
+    )
     full_reports = base_audit.pop("_full_file_reports", [])
 
     index: Dict[str, List[Dict[str, str]]] = {}
@@ -51,9 +60,10 @@ def audit_and_index_external_repo(
                 })
 
     report = {
-        "schema": "UNA_LEAN4_EXTERNAL_REPO_AUDIT_RECEIPT_V0_5",
+        "schema": "UNA_LEAN4_EXTERNAL_REPO_AUDIT_RECEIPT_V0_6",
         "authorship_provenance": AUTHORSHIP_PROVENANCE,
         "verdict": base_audit["verdict"],
+        "use_lake": use_lake,
         "files_audited": base_audit["files_audited"],
         "total_declarations_indexed": total_decls,
         "all_static_clean": base_audit["all_static_clean"],

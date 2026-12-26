@@ -26,7 +26,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("target", type=Path, help="Path to a .lean file or directory containing .lean files")
     parser.add_argument("--kernel", action="store_true", help="Also execute Lean 4 kernel & audit #print axioms (sandbox untrusted repos!)")
+    parser.add_argument("--lake", action="store_true", help="Run kernel via `lake env lean` from nearest lakefile.toml/lakefile.lean")
     parser.add_argument("--lean", default="lean", help="Path to lean binary (default: lean on PATH)")
+    parser.add_argument("--lake-bin", default="lake", help="Path to lake binary (default: lake on PATH)")
     parser.add_argument("--timeout", type=int, default=120, help="Per-file Lean kernel timeout in seconds (default: 120)")
     parser.add_argument("--out-receipt", type=Path, default=None, help="Optional path to write JSON SHA-256 receipt")
     parser.add_argument("--summary-only", action="store_true", help="Print compact summary without full declaration index")
@@ -48,6 +50,8 @@ def main(argv: list[str] | None = None) -> int:
             run_kernel=args.kernel,
             lean_bin=args.lean,
             timeout_s=args.timeout,
+            use_lake=args.lake,
+            lake_bin=args.lake_bin,
         )
     except (FileNotFoundError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
